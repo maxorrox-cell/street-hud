@@ -15,11 +15,12 @@ figure{display:flex;flex-direction:column;min-width:0;min-height:0}figure canvas
 #card form{display:flex;gap:6px;margin-bottom:8px}#card input{flex:1;min-width:0;background:#222;color:#fff;border:1px solid #555;border-radius:6px;padding:8px;font:13px sans-serif}
 #card button{background:#222;color:#fff;border:1px solid #666;border-radius:6px;padding:8px 12px;font:13px sans-serif}#links{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin-bottom:8px}#card #links a{text-align:center;background:#a11d;color:#fff;border-radius:6px;padding:6px;margin:0;text-decoration:none}#card #share{width:100%;margin-bottom:8px}
 nav button{width:40px!important;height:40px!important}
+#card textarea{width:100%;min-height:80px;background:#222;color:#fff;border:1px solid #555;border-radius:6px;padding:8px;font:14px sans-serif;margin-bottom:8px}#tr{font:10px sans-serif}
 </style></head><body>
 <div id="view"><video id="v" playsinline muted></video><canvas id="ov"></canvas><button id="go">START CAMERA</button></div>
 <header><div><b>STREET HUD</b><div id="gps">GPS // --</div><div id="env">ENV // --</div><div id="sun">SUN // --</div><div id="stats"></div><div id="fps"></div></div>
 <div class="r clockbox"><b id="hm"></b><span id="date" dir="rtl"></span></div></header>
-<nav><button id="pause">❚❚</button><button id="people" class="on">PPL</button><button id="clean">UI</button><button id="lang">FA</button><button id="qr">QR</button></nav>
+<nav><button id="pause">❚❚</button><button id="people" class="on">PPL</button><button id="clean">UI</button><button id="lang">FA</button><button id="qr">QR</button><button id="tr">ترجمه</button></nav>
 <footer><section id="lock" hidden><div class="red">NEAREST</div><canvas id="zoom"></canvas><div id="info"></div></section>
 <section id="seen"><div>RECENT SEEN</div><div id="reads"></div></section></footer>
 <div id="card" hidden></div>
@@ -109,4 +110,16 @@ if(url&&/^https?:$/.test(url.protocol))c.append(' ',el('a',{textContent:'باز 
 c.append(' ',el('button',{textContent:'✕',onclick:close}))}
 async function scan(){if(!scanning)return;try{const text=await reader();if(text&&scanning){stopScan();navigator.vibrate?.(80);result(text);return}}catch(e){console.error(e)}setTimeout(scan,300)}
 $('qr').onclick=async()=>{if(scanning)return stopScan();if(!model||paused)return;close();scanning=true;$('qr').classList.add('on');try{reader=reader||await makeReader();scan()}catch{stopScan();alert('اسکنر بارگذاری نشد. اینترنت را بررسی کنید.')}};
+// English to Persian translation of typed or pasted text
+async function translate(text){const parts=text.match(/[\s\S]{1,450}(?=\s|$)|[\s\S]{1,450}/g)||[],out=[];
+for(const p of parts){const r=await fetch('https://api.mymemory.translated.net/get?langpair=en|fa&q='+encodeURIComponent(p.trim()));const j=await r.json();if(!r.ok||j.responseStatus!=200)throw Error(j.responseDetails||r.status);out.push(j.responseData.translatedText)}return out.join(' ')}
+$('tr').onclick=()=>{stopScan();const c=$('card');ask++;c.hidden=false;c.dir='rtl';c.textContent='';document.body.classList.add('reading');
+const input=el('textarea',{placeholder:'متن انگلیسی را اینجا بنویس یا بچسبان',dir:'auto',maxLength:2000}),out=el('div',{});out.style.cssText='margin-top:8px;white-space:pre-wrap';
+const go=el('button',{textContent:'ترجمه کن',onclick:async()=>{const text=input.value.trim();if(!text)return;const id=++ask;out.textContent='در حال ترجمه...';const google=el('a',{textContent:'باز کردن در مترجم گوگل',href:'https://translate.google.com/?sl=en&tl=fa&op=translate&text='+encodeURIComponent(text),target:'_blank',rel:'noopener'});
+try{const t=await translate(text);if(id!=ask)return;out.textContent=t+'\n';out.append(el('button',{textContent:'کپی',onclick:e=>navigator.clipboard.writeText(t).then(()=>e.target.textContent='کپی شد')}),' ',google)}catch{if(id!=ask)return;out.textContent='ترجمه نشد. ';out.append(google)}}});
+c.append(el('b',{textContent:'ترجمه‌ی انگلیسی به فارسی'}),input,go,' ',el('button',{textContent:'✕',onclick:close}));
+// Printed text: hand a photo to Google Lens, which reads and translates it
+if(v.videoWidth){const cv=el('canvas',{width:v.videoWidth,height:v.videoHeight});cv.getContext('2d').drawImage(v,0,0);
+cv.toBlob(blob=>{if(!blob)return;const file=new File([blob],'text.jpg',{type:'image/jpeg'});if(navigator.canShare?.({files:[file]}))go.before(el('button',{textContent:'عکس متن ← Lens',onclick:()=>navigator.share({files:[file]}).catch(()=>{})}),' ')},'image/jpeg',.92)}
+c.append(out)};
 </script></body></html>
