@@ -1,0 +1,9 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Model Download</title>
+<body style="background:#111;color:#eee;font:16px monospace;padding:16px"><h3>MODEL FILES</h3><div id="l"></div>
+<script>
+const base='https://storage.googleapis.com/tfjs-models/savedmodel/ssdlite_mobilenet_v2/';
+for(const n of ['model.json',1,2,3,4,5].map(x=>typeof x=='number'?`group1-shard${x}of5`:x)){
+const b=document.createElement('button');b.textContent='DOWNLOAD '+n;b.style.cssText='display:block;width:100%;padding:14px;margin:8px 0;font:inherit';
+b.onclick=async()=>{try{b.textContent=n+' ...';const r=await fetch(base+n);if(!r.ok)throw Error(r.status);const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([await r.arrayBuffer()],{type:'application/octet-stream'}));a.download=n;a.click();b.textContent='OK: '+n}catch(e){b.textContent='RETRY '+n+' ('+e.message+')'}};
+l.append(b)}
+</script>
