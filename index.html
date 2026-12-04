@@ -14,11 +14,12 @@ figure{display:flex;flex-direction:column;min-width:0;min-height:0}figure canvas
 .r{margin-left:auto}body.reading nav,body.reading footer{display:none}
 #card form{display:flex;gap:6px;margin-bottom:8px}#card input{flex:1;min-width:0;background:#222;color:#fff;border:1px solid #555;border-radius:6px;padding:8px;font:13px sans-serif}
 #card button{background:#222;color:#fff;border:1px solid #666;border-radius:6px;padding:8px 12px;font:13px sans-serif}#links{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin-bottom:8px}#card #links a{text-align:center;background:#a11d;color:#fff;border-radius:6px;padding:6px;margin:0;text-decoration:none}#card #share{width:100%;margin-bottom:8px}
+nav button{width:40px!important;height:40px!important}
 </style></head><body>
 <div id="view"><video id="v" playsinline muted></video><canvas id="ov"></canvas><button id="go">START CAMERA</button></div>
 <header><div><b>STREET HUD</b><div id="gps">GPS // --</div><div id="env">ENV // --</div><div id="sun">SUN // --</div><div id="stats"></div><div id="fps"></div></div>
 <div class="r clockbox"><b id="hm"></b><span id="date" dir="rtl"></span></div></header>
-<nav><button id="pause">❚❚</button><button id="people" class="on">PPL</button><button id="clean">UI</button></nav>
+<nav><button id="pause">❚❚</button><button id="people" class="on">PPL</button><button id="clean">UI</button><button id="lang">FA</button><button id="qr">QR</button></nav>
 <footer><section id="lock" hidden><div class="red">NEAREST</div><canvas id="zoom"></canvas><div id="info"></div></section>
 <section id="seen"><div>RECENT SEEN</div><div id="reads"></div></section></footer>
 <div id="card" hidden></div>
@@ -40,20 +41,23 @@ function update(dets){const now=Date.now(),free=new Set(tracks);for(const d of d
 if(best){free.delete(best);best.box=best.box.map((n,i)=>n*.4+d.bbox[i]*.6);best.seen=now;best.hits++;best.score=d.score}else{best={box:d.bbox,cls:d.class,type:d.class.toUpperCase(),seen:now,born:now,hits:1,score:d.score};tracks.push(best)}
 if(best.hits==3&&!best.name){const veh=VEH.includes(best.cls);if(veh)total.veh++;if(best.cls=='person')total.person++;best.name=(veh?'VEH ':'OBJ ')+String(next++).padStart(3,'0');best.col=veh?color(best.box):'';if(veh)thumb(best)}}
 tracks=tracks.filter(t=>now-t.seen<1500)}
-let showPeople=true,paused=false,frames=0;
+let showPeople=true,paused=false,scanning=false,persian=false,frames=0;
+const FA=Object.fromEntries(`person:آدم,bicycle:دوچرخه,car:ماشین,motorcycle:موتورسیکلت,airplane:هواپیما,bus:اتوبوس,train:قطار,truck:کامیون,boat:قایق,traffic light:چراغ راهنما,fire hydrant:شیر آتش‌نشانی,stop sign:تابلوی ایست,parking meter:پارکومتر,bench:نیمکت,bird:پرنده,cat:گربه,dog:سگ,horse:اسب,sheep:گوسفند,cow:گاو,elephant:فیل,bear:خرس,zebra:گورخر,giraffe:زرافه,backpack:کوله‌پشتی,umbrella:چتر,handbag:کیف دستی,tie:کراوات,suitcase:چمدان,frisbee:فریزبی,skis:اسکی,snowboard:اسنوبرد,sports ball:توپ,kite:بادبادک,baseball bat:چوب بیسبال,baseball glove:دستکش بیسبال,skateboard:اسکیت‌برد,surfboard:تخته موج‌سواری,tennis racket:راکت تنیس,bottle:بطری,wine glass:جام,cup:فنجان,fork:چنگال,knife:چاقو,spoon:قاشق,bowl:کاسه,banana:موز,apple:سیب,sandwich:ساندویچ,orange:پرتقال,broccoli:بروکلی,carrot:هویج,hot dog:هات‌داگ,pizza:پیتزا,donut:دونات,cake:کیک,chair:صندلی,couch:مبل,potted plant:گلدان,bed:تخت,dining table:میز غذاخوری,toilet:توالت,tv:تلویزیون,laptop:لپ‌تاپ,mouse:موس,remote:ریموت,keyboard:کیبورد,cell phone:گوشی موبایل,microwave:مایکروویو,oven:فر,toaster:توستر,sink:سینک,refrigerator:یخچال,book:کتاب,clock:ساعت,vase:گلدان تزئینی,scissors:قیچی,teddy bear:خرس عروسکی,hair drier:سشوار,toothbrush:مسواک`.split(',').map(p=>p.split(':')));
+const FACOL={BLACK:'مشکی',WHITE:'سفید',GRAY:'خاکستری',RED:'قرمز',YELLOW:'زرد',GREEN:'سبز',BLUE:'آبی',PURPLE:'بنفش'};
+const label=t=>persian?(FA[t.cls]||t.type)+(t.col?' '+FACOL[t.col]:''):t.type+(t.col?' '+t.col:'');
 const small=document.createElement('canvas'),sg=small.getContext('2d');
 // Drawing runs every screen frame; boxes glide toward the latest detection
 function draw(){requestAnimationFrame(draw);if(!v.videoWidth||paused)return;const u=Math.min(devicePixelRatio,2),cw=ov.clientWidth,ch=ov.clientHeight,W=Math.round(cw*u),H=Math.round(ch*u);if(ov.width!=W||ov.height!=H){ov.width=W;ov.height=H}g.clearRect(0,0,W,H);
 const k=Math.max(W/v.videoWidth,H/v.videoHeight),ox=(W-v.videoWidth*k)/2,oy=(H-v.videoHeight*k)/2,now=Date.now();
-const live=tracks.filter(t=>t.name&&now-t.seen<600&&(showPeople||t.cls!='person')),near=live.filter(t=>VEH.includes(t.cls)).sort((a,b)=>b.box[2]*b.box[3]-a.box[2]*a.box[3])[0],used=[];g.font=10*u+'px monospace';
+const live=scanning?[]:tracks.filter(t=>t.name&&now-t.seen<600&&(showPeople||t.cls!='person')),near=live.filter(t=>VEH.includes(t.cls)).sort((a,b)=>b.box[2]*b.box[3]-a.box[2]*a.box[3])[0],used=[];g.font=10*u+'px monospace';
 for(const t of live){t.view=t.view?t.view.map((n,i)=>n+(t.box[i]-n)*.25):[...t.box];const x=t.view[0]*k+ox,y=t.view[1]*k+oy,w=t.view[2]*k,h=t.view[3]*k,hot=t==near,L=Math.min(18*u,w/4,h/4);g.strokeStyle=hot?'#ff4b4b':'#fffc';g.lineWidth=(hot?2.5:1.5)*u;g.beginPath();
 for(const [px,py,dx,dy] of [[x,y,1,1],[x+w,y,-1,1],[x,y+h,1,-1],[x+w,y+h,-1,-1]]){g.moveTo(px+dx*L,py);g.lineTo(px,py);g.lineTo(px,py+dy*L)}g.stroke();
-const text=`${t.type} ${t.col?t.col+' ':''}${Math.round(t.score*100)}%`,tw=g.measureText(text).width+10*u,th=16*u,lx=Math.max(2,Math.min(x,W-tw-2));let ly=Math.max(100*u,Math.min(y-th,H-150*u));
+const text='\u2066\u2068'+label(t)+'\u2069 '+Math.round(t.score*100)+'%\u2069',tw=g.measureText(text).width+10*u,th=16*u,lx=Math.max(2,Math.min(x,W-tw-2));let ly=Math.max(100*u,Math.min(y-th,H-150*u));
 while(used.some(r=>lx<r[0]+r[2]&&lx+tw>r[0]&&Math.abs(ly-r[1])<th))ly+=th+2;used.push([lx,ly,tw]);g.fillStyle=hot?'#a11d':'#000b';g.fillRect(lx,ly,tw,th);g.fillStyle='#fff';g.fillText(text,lx+5*u,ly+11.5*u)}
-$('lock').hidden=!near;if(near){const [x,y,w,h]=near.box,zw=240,zh=Math.max(1,Math.round(240*h/w));if(z.width!=zw||z.height!=zh){z.width=zw;z.height=zh}zg.drawImage(v,x,y,w,h,0,0,zw,zh);$('info').textContent=near.col+' '+near.type}
+$('lock').hidden=!near;if(near){const [x,y,w,h]=near.box,zw=240,zh=Math.max(1,Math.round(240*h/w));if(z.width!=zw||z.height!=zh){z.width=zw;z.height=zh}zg.drawImage(v,x,y,w,h,0,0,zw,zh);$('info').textContent=label(near)}
 $('stats').textContent=`VIEW ${live.length} // VEH ${total.veh} // PPL ${total.person}`}
 // Detection runs on a reduced copy of the frame
-async function loop(){if(!paused&&!document.hidden){try{const f=Math.min(1,480/v.videoWidth);small.width=Math.round(v.videoWidth*f);small.height=Math.round(v.videoHeight*f);sg.drawImage(v,0,0,small.width,small.height);
+async function loop(){if(!paused&&!scanning&&!document.hidden){try{const f=Math.min(1,480/v.videoWidth);small.width=Math.round(v.videoWidth*f);small.height=Math.round(v.videoHeight*f);sg.drawImage(v,0,0,small.width,small.height);
 const found=await model.detect(small,15,.5),area=small.width*small.height;update(found.filter(d=>{const a=d.bbox[2]*d.bbox[3]/area;if(['bed','dining table','couch','tv','refrigerator'].includes(d.class))return a<.6&&d.score>.65;if(d.class=='book')return d.score>.6;return a<.9||d.class=='person'}).map(d=>({class:d.class,score:d.score,bbox:d.bbox.map(n=>n/f)})));frames++}catch(e){console.error(e)}}setTimeout(loop,10)}
 setInterval(()=>{$('fps').textContent='AI '+frames+' FPS';frames=0},1000);
 $('pause').onclick=e=>{paused=!paused;paused?v.pause():v.play();e.target.textContent=paused?'▶':'❚❚';e.target.classList.toggle('on',paused)};
@@ -77,7 +81,7 @@ try{let lang='fa',name=title;if(!/[؀-ۿ]/.test(title)){const q=await get('https
 const j=await get(`https://${lang}.wikipedia.org/api/rest_v1/page/summary/`+encodeURIComponent(name));if(id!=ask)return;body.dir=lang=='fa'?'rtl':'ltr';body.textContent='';body.append(el('b',{textContent:j.title}),el('div',{textContent:j.extract}))}
 catch(e){if(id==ask)body.textContent='توضیحی پیدا نشد. از دکمه‌های جست‌وجو استفاده کن.'}}
 // The search text is editable, so a wrong guess (toy helicopter seen as AIRPLANE) can be corrected
-function info(t){const c=$('card'),title=WIKI[t.cls]||t.cls[0].toUpperCase()+t.cls.slice(1);c.hidden=false;c.dir='rtl';c.textContent='';document.body.classList.add('reading');
+function info(t){const c=$('card'),en=WIKI[t.cls]||t.cls[0].toUpperCase()+t.cls.slice(1),title=persian?FA[t.cls]||en:en;c.hidden=false;c.dir='rtl';c.textContent='';document.body.classList.add('reading');
 const form=el('form',{}),input=el('input',{value:title,dir:'auto'}),links=el('div',{id:'links'}),body=el('div',{});
 const update=()=>{links.textContent='';for(const [n,u] of SITES)links.append(el('a',{textContent:n,href:u+encodeURIComponent(input.value.trim()||title),target:'_blank',rel:'noopener'}))};
 input.oninput=update;form.onsubmit=e=>{e.preventDefault();input.blur();update();lookup(input.value.trim()||title,body)};
@@ -86,7 +90,23 @@ form.append(input,el('button',{textContent:'برو'}),el('button',{textContent:'
 if(t.cls!='person'&&!VEH.includes(t.cls)){const [x,y,w,h]=t.box,cv=el('canvas',{width:Math.round(w),height:Math.round(h)});cv.getContext('2d').drawImage(v,x,y,w,h,0,0,cv.width,cv.height);
 cv.toBlob(blob=>{if(!blob)return;const file=new File([blob],'object.jpg',{type:'image/jpeg'});if(!navigator.canShare?.({files:[file]}))return;
 const b=el('button',{id:'share',type:'button',textContent:'جست‌وجو با عکس (ارسال به Lens یا پینترست)',onclick:()=>navigator.share({files:[file]}).catch(()=>{})});links.after(b)},'image/jpeg',.9)}
-c.append(body);update();lookup(title,body)}
+c.append(body);update();lookup(en,body)}
 ov.onclick=e=>{const r=ov.getBoundingClientRect(),k=Math.max(r.width/v.videoWidth,r.height/v.videoHeight),x=(e.clientX-r.left-(r.width-v.videoWidth*k)/2)/k,y=(e.clientY-r.top-(r.height-v.videoHeight*k)/2)/k;
 const hit=tracks.filter(t=>t.name&&(showPeople||t.cls!='person')&&x>=t.box[0]&&x<=t.box[0]+t.box[2]&&y>=t.box[1]&&y<=t.box[1]+t.box[3]).sort((a,b)=>a.box[2]*a.box[3]-b.box[2]*b.box[3])[0];if(hit)info(hit)};
+$('lang').onclick=e=>{persian=!persian;e.target.textContent=persian?'EN':'FA';e.target.classList.toggle('on',persian)};
+// QR scanner: uses the browser's reader, or a small library when it has none
+let reader;
+async function makeReader(){if('BarcodeDetector' in window){const d=new BarcodeDetector();return async()=>(await d.detect(v))[0]?.rawValue}
+if(!window.jsQR)await new Promise((ok,no)=>document.head.append(el('script',{src:'https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js',onload:ok,onerror:()=>no(Error('load'))})));
+const cv=el('canvas',{}),q=cv.getContext('2d',{willReadFrequently:true});return async()=>{const f=Math.min(1,640/v.videoWidth);cv.width=v.videoWidth*f;cv.height=v.videoHeight*f;q.drawImage(v,0,0,cv.width,cv.height);return jsQR(q.getImageData(0,0,cv.width,cv.height).data,cv.width,cv.height)?.data}}
+function stopScan(){scanning=false;$('qr').classList.remove('on')}
+function result(text){const c=$('card');ask++;c.hidden=false;c.dir='rtl';c.textContent='';document.body.classList.add('reading');
+const box=el('div',{textContent:text,dir:'auto'});box.style.cssText='word-break:break-all;margin:8px 0';
+c.append(el('b',{textContent:'نتیجه‌ی اسکن'}),box,el('button',{textContent:'کپی',onclick:e=>navigator.clipboard.writeText(text).then(()=>e.target.textContent='کپی شد')}));
+// Only web links can be opened, and only after the person sees the address and taps
+let url;try{url=new URL(text)}catch{}
+if(url&&/^https?:$/.test(url.protocol))c.append(' ',el('a',{textContent:'باز کردن '+url.hostname,href:url.href,target:'_blank',rel:'noopener noreferrer'}));else c.append(' ',el('a',{textContent:'جست‌وجو در گوگل',href:'https://www.google.com/search?q='+encodeURIComponent(text),target:'_blank',rel:'noopener'}));
+c.append(' ',el('button',{textContent:'✕',onclick:close}))}
+async function scan(){if(!scanning)return;try{const text=await reader();if(text&&scanning){stopScan();navigator.vibrate?.(80);result(text);return}}catch(e){console.error(e)}setTimeout(scan,300)}
+$('qr').onclick=async()=>{if(scanning)return stopScan();if(!model||paused)return;close();scanning=true;$('qr').classList.add('on');try{reader=reader||await makeReader();scan()}catch{stopScan();alert('اسکنر بارگذاری نشد. اینترنت را بررسی کنید.')}};
 </script></body></html>
