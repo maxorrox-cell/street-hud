@@ -18,13 +18,20 @@ figure{display:flex;flex-direction:column;min-height:0}figure canvas{width:100%;
 <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.22.0/dist/tf.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/coco-ssd@2.2.3/dist/coco-ssd.min.js"></script>
 <script>
-// Re-download model weights if the connection cut them short (bypasses a bad browser cache)
-const rawFetch=window.fetch.bind(window);
-window.fetch=async(u,o)=>{const m=String(u.url||u).match(/group1-shard(\d)of5/);if(!m)return rawFetch(u,o);
-for(let i=1;i<=4;i++){try{const b=document.getElementById('go');if(b)b.textContent=`LOADING PART ${m[1]}/5`+(i>1?` (try ${i})`:'');
-const r=await rawFetch(u,{...o,cache:i>1?'reload':'default'});if(!r.ok)throw 0;const d=await r.arrayBuffer();
-if(m[1]<5?d.byteLength!=4194304:(d.byteLength%4||d.byteLength<1e6))throw 0;return new Response(d,{headers:{'content-type':'application/octet-stream'}})}catch(e){}}
-throw Error('model part '+m[1]+' incomplete, check internet')};
+// Resumable model download: small pieces, retried, and kept on the phone once received
+const rawFetch=window.fetch.bind(window),STEP=262144;let queue=Promise.resolve();
+async function resumable(url,label){const store=await caches.open('model-v1').catch(()=>null),parts=[];let at=0,total=Infinity,fails=0;
+while(at<total){const key=url.split('?')[0]+'?at='+at;try{let r=store&&await store.match(key),d,t;
+if(r){t=+r.headers.get('x-total');d=await r.arrayBuffer()}else{const stop=new AbortController(),timer=setTimeout(()=>stop.abort(),30000);
+try{r=await rawFetch(url,{headers:{Range:`bytes=${at}-${at+STEP-1}`},cache:'no-store',signal:stop.signal});d=await r.arrayBuffer()}finally{clearTimeout(timer)}
+if(r.status==206){t=+r.headers.get('content-range').split('/')[1];if(d.byteLength!=Math.min(STEP,t-at))throw Error('short')}
+else if(r.status==200&&at==0){t=d.byteLength;if(/shard[1-4]of5/.test(url)&&t!=4194304)throw Error('short')}else throw Error(r.status);
+await store?.put(key,new Response(d,{headers:{'x-total':t}})).catch(()=>{})}
+parts.push(d);at+=d.byteLength;total=t;fails=0;const b=document.getElementById('go');if(b)b.textContent=`LOADING ${label} ${Math.round(at/total*100)}%`}
+catch(e){if(++fails>8)throw Error(label+' stopped, tap to continue');await new Promise(f=>setTimeout(f,1000))}}
+return new Blob(parts).arrayBuffer()}
+window.fetch=(u,o)=>{const url=String(u.url||u),m=url.match(/group1-shard(\d)of5/);if(!m||o?.method=='HEAD')return rawFetch(u,o);
+const job=queue.then(()=>resumable(url,`PART ${m[1]}/5`));queue=job.catch(()=>{});return job.then(d=>new Response(d,{headers:{'content-type':'application/octet-stream'}}))};
 const $=id=>document.getElementById(id),v=$('v'),ov=$('ov'),g=ov.getContext('2d'),z=$('zoom'),zg=z.getContext('2d');
 const VEH=['car','truck','bus','motorcycle'],KEEP=[...VEH,'person','bicycle','dog','cat','bird','traffic light','stop sign','potted plant'];
 let model,tracks=[],next=1,total={veh:0,person:0},pos,last=performance.now();
