@@ -18,6 +18,13 @@ figure{display:flex;flex-direction:column;min-height:0}figure canvas{width:100%;
 <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.22.0/dist/tf.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/coco-ssd@2.2.3/dist/coco-ssd.min.js"></script>
 <script>
+// Re-download model weights if the connection cut them short (bypasses a bad browser cache)
+const rawFetch=window.fetch.bind(window);
+window.fetch=async(u,o)=>{const m=String(u.url||u).match(/group1-shard(\d)of5/);if(!m)return rawFetch(u,o);
+for(let i=1;i<=4;i++){try{const b=document.getElementById('go');if(b)b.textContent=`LOADING PART ${m[1]}/5`+(i>1?` (try ${i})`:'');
+const r=await rawFetch(u,{...o,cache:i>1?'reload':'default'});if(!r.ok)throw 0;const d=await r.arrayBuffer();
+if(m[1]<5?d.byteLength!=4194304:(d.byteLength%4||d.byteLength<1e6))throw 0;return new Response(d,{headers:{'content-type':'application/octet-stream'}})}catch(e){}}
+throw Error('model part '+m[1]+' incomplete, check internet')};
 const $=id=>document.getElementById(id),v=$('v'),ov=$('ov'),g=ov.getContext('2d'),z=$('zoom'),zg=z.getContext('2d');
 const VEH=['car','truck','bus','motorcycle'],KEEP=[...VEH,'person','bicycle','dog','cat','bird','traffic light','stop sign','potted plant'];
 let model,tracks=[],next=1,total={veh:0,person:0},pos,last=performance.now();
