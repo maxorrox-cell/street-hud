@@ -1,21 +1,24 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Street HUD</title>
 <style>
-*{box-sizing:border-box;margin:0}body{background:#07090a;color:#e8e8e8;font:11px ui-monospace,Menlo,monospace;height:100dvh;display:flex;flex-direction:column;overflow:hidden}
-header{display:flex;justify-content:space-between;padding:calc(8px + env(safe-area-inset-top)) 10px 8px;line-height:1.6;gap:8px}b{font-size:13px}.r{text-align:right}.red{color:#ff4b4b}
-#view{flex:1;position:relative;min-height:0}video,#ov{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
-#go{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);padding:14px 22px;background:#000c;color:#fff;border:1px solid #ff4b4b;font:inherit;max-width:90%}
-footer{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:8px 8px calc(8px + env(safe-area-inset-bottom));height:31dvh}
-section{border:1px solid #333;padding:6px;min-height:0;display:flex;flex-direction:column;gap:4px}#lock{border-color:#a33}
-#zoom{width:100%;flex:1;min-height:0;object-fit:contain;background:#000}#reads{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr;gap:4px;flex:1;min-height:0}
-figure{display:flex;flex-direction:column;min-height:0}figure canvas{width:100%;flex:1;min-height:0;object-fit:cover}figcaption{font-size:9px;white-space:nowrap;overflow:hidden}
-#clock{position:absolute;top:8px;right:8px;z-index:1;background:#000a;border:1px solid #ff4b4b;padding:4px 10px;text-align:center;pointer-events:none}#clock b{display:block;font-size:26px}#clock span{font:11px sans-serif}
-#card{position:absolute;z-index:2;left:8px;right:8px;bottom:8px;max-height:75%;overflow:auto;background:#000e;border:1px solid #ff4b4b;padding:10px;font:13px/1.8 sans-serif}#card a{color:#7cf;display:inline-block;margin-top:6px}#card[hidden]{display:none}
+*{box-sizing:border-box;margin:0}body{background:#000;color:#eee;font:10px ui-monospace,Menlo,monospace;height:100dvh;overflow:hidden}
+#view{position:fixed;inset:0}video,#ov{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+header{position:fixed;z-index:1;left:0;right:0;top:0;display:flex;justify-content:space-between;gap:8px;padding:calc(6px + env(safe-area-inset-top)) 8px 14px;background:linear-gradient(#000d,#0000);line-height:1.5;pointer-events:none}
+header b{font-size:11px}#hm{display:block;font-size:22px;line-height:1.2}#date{display:block;font-family:sans-serif}.r{text-align:right}.red{color:#ff4b4b}#stats{white-space:nowrap}
+#go{position:absolute;z-index:3;left:50%;top:50%;transform:translate(-50%,-50%);padding:14px 22px;background:#000c;color:#fff;border:1px solid #ff4b4b;border-radius:8px;font:12px monospace;max-width:90%}
+nav{position:fixed;z-index:2;right:8px;bottom:calc(8px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:8px}nav button{width:44px;height:44px;border-radius:50%;border:1px solid #fff5;background:#000a;color:#fff;font:11px monospace}nav button.on{border-color:#ff4b4b;color:#ff4b4b}
+footer{position:fixed;z-index:1;left:8px;right:60px;bottom:calc(8px + env(safe-area-inset-bottom));display:flex;gap:6px;align-items:flex-end;pointer-events:none}
+section{background:#000a;border:1px solid #fff3;border-radius:6px;padding:4px;display:flex;flex-direction:column;gap:3px}#lock{width:40%;border-color:#a33}#lock[hidden],body.clean footer,body.clean header div:not(.clockbox){display:none}
+#zoom{width:100%;height:64px;object-fit:contain}#seen{flex:1;min-width:0}#reads{display:grid;grid-template-columns:repeat(4,1fr);gap:3px;height:48px}
+figure{display:flex;flex-direction:column;min-width:0;min-height:0}figure canvas{width:100%;height:36px;object-fit:cover}figcaption{font-size:8px;white-space:nowrap;overflow:hidden}
+#card{position:fixed;z-index:4;left:8px;right:8px;bottom:8px;max-height:60%;overflow:auto;background:#000e;border:1px solid #ff4b4b;border-radius:8px;padding:12px;font:13px/1.8 sans-serif}#card a{color:#7cf;display:inline-block;margin-top:6px}#card[hidden]{display:none}
 </style></head><body>
-<header><div><b>STREET HUD // MOBILE</b><div id="time"></div><div id="gps">GPS // --</div><div id="env">ENV // --</div><div id="sun">SUN // --</div></div>
-<div class="r"><div class="red">● LIVE</div><div id="stats"></div><div id="fps"></div></div></header>
-<div id="view"><video id="v" playsinline muted></video><canvas id="ov"></canvas><div id="clock"><b id="hm"></b><span id="date" dir="rtl"></span></div><div id="card" hidden></div><button id="go">START CAMERA</button></div>
-<footer><section id="lock"><div class="red">NEAREST VEHICLE</div><canvas id="zoom"></canvas><div id="info">NO TARGET</div></section>
-<section><div>RECENT SEEN</div><div id="reads"></div></section></footer>
+<div id="view"><video id="v" playsinline muted></video><canvas id="ov"></canvas><button id="go">START CAMERA</button></div>
+<header><div><b>STREET HUD</b><div id="gps">GPS // --</div><div id="env">ENV // --</div><div id="sun">SUN // --</div><div id="stats"></div><div id="fps"></div></div>
+<div class="r clockbox"><b id="hm"></b><span id="date" dir="rtl"></span></div></header>
+<nav><button id="pause">❚❚</button><button id="people" class="on">PPL</button><button id="clean">UI</button></nav>
+<footer><section id="lock" hidden><div class="red">NEAREST</div><canvas id="zoom"></canvas><div id="info"></div></section>
+<section id="seen"><div>RECENT SEEN</div><div id="reads"></div></section></footer>
+<div id="card" hidden></div>
 <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.22.0/dist/tf.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/coco-ssd@2.2.3/dist/coco-ssd.min.js"></script>
 <script>
@@ -30,24 +33,33 @@ return Object.keys(n).sort((a,b)=>n[b]-n[a])[0]}
 // Thumbnails are stored at very low resolution so no plate text survives
 function thumb(t){const s=document.createElement('canvas');s.width=28;s.height=18;s.getContext('2d').drawImage(v,...t.box,0,0,28,18);
 const f=document.createElement('figure'),c=document.createElement('figcaption');s.style.imageRendering='pixelated';c.textContent=t.name+' '+t.type+' '+t.col;f.append(s,c);$('reads').prepend(f);while($('reads').children.length>4)$('reads').lastChild.remove()}
-function update(dets){const now=Date.now(),free=new Set(tracks);for(const d of dets){let best,s=.25;for(const t of free){const o=iou(t.box,d.bbox);if(t.type==d.class.toUpperCase()&&o>s){s=o;best=t}}
+function update(dets){const now=Date.now(),free=new Set(tracks);for(const d of dets){let best,s=.25;for(const t of free){const o=iou(t.box,d.bbox);if(t.cls==d.class&&o>s){s=o;best=t}}
 if(best){free.delete(best);best.box=best.box.map((n,i)=>n*.4+d.bbox[i]*.6);best.seen=now;best.hits++;best.score=d.score}else{best={box:d.bbox,cls:d.class,type:d.class.toUpperCase(),seen:now,born:now,hits:1,score:d.score};tracks.push(best)}
-if(best.hits==3){const veh=VEH.includes(best.cls);if(veh)total.veh++;if(best.cls=='person')total.person++;best.name=(veh?'VEH ':'OBJ ')+String(next++).padStart(3,'0');best.col=veh?color(best.box):'';if(veh)thumb(best)}}
-tracks=tracks.filter(t=>now-t.seen<800)}
-function draw(){const W=ov.width=ov.clientWidth*devicePixelRatio,H=ov.height=ov.clientHeight*devicePixelRatio,k=Math.max(W/v.videoWidth,H/v.videoHeight),ox=(W-v.videoWidth*k)/2,oy=(H-v.videoHeight*k)/2,u=devicePixelRatio;
-const live=tracks.filter(t=>t.name),near=live.filter(t=>VEH.includes(t.cls)).sort((a,b)=>b.box[2]*b.box[3]-a.box[2]*a.box[3])[0];g.font=10*u+'px monospace';
-for(const t of live){const [x,y,w,h]=[t.box[0]*k+ox,t.box[1]*k+oy,t.box[2]*k,t.box[3]*k],hot=t==near;g.strokeStyle=hot?'#ff4b4b':'#fff9';g.lineWidth=(hot?2:1)*u;g.strokeRect(x,y,w,h);
-g.beginPath();g.moveTo(x+w/2-6*u,y+h/2);g.lineTo(x+w/2+6*u,y+h/2);g.moveTo(x+w/2,y+h/2-6*u);g.lineTo(x+w/2,y+h/2+6*u);g.stroke();
-const full=[t.name+' // '+t.type,(t.col?'COLOR  '+t.col:'CLASS  '+t.type),'CONF   '+t.score.toFixed(2),'TRACK  '+((Date.now()-t.born)/1000).toFixed(1)+'s'],n=Math.floor((Date.now()-t.born)/25);let used=0;
-const ty=Math.max(0,y-56*u);g.fillStyle='#000b';g.fillRect(x,ty,150*u,54*u);g.fillStyle=hot?'#ff8080':'#fff';full.forEach((s,i)=>{g.fillText(s.slice(0,Math.max(0,n-used)),x+5*u,ty+(12+i*12)*u);used+=s.length})}
-if(near){const [x,y,w,h]=near.box;z.width=480;z.height=Math.max(1,Math.round(480*h/w));zg.drawImage(v,x,y,w,h,0,0,z.width,z.height);$('info').textContent=near.name+' // '+near.col+' '+near.type}else{zg.clearRect(0,0,z.width,z.height);$('info').textContent='NO TARGET'}
-$('stats').innerHTML=`IN VIEW ${live.length}<br>VEHICLES ${total.veh}<br>PEOPLE ${total.person}`}
-async function loop(){try{update(await model.detect(v,30,.4));draw();const n=performance.now();$('fps').textContent=(1000/(n-last)).toFixed(0)+' FPS';last=n}catch(e){console.error(e)}requestAnimationFrame(loop)}
+if(best.hits==3&&!best.name){const veh=VEH.includes(best.cls);if(veh)total.veh++;if(best.cls=='person')total.person++;best.name=(veh?'VEH ':'OBJ ')+String(next++).padStart(3,'0');best.col=veh?color(best.box):'';if(veh)thumb(best)}}
+tracks=tracks.filter(t=>now-t.seen<1500)}
+let showPeople=true,paused=false,frames=0;
+const small=document.createElement('canvas'),sg=small.getContext('2d');
+// Drawing runs every screen frame; boxes glide toward the latest detection
+function draw(){requestAnimationFrame(draw);if(!v.videoWidth||paused)return;const u=Math.min(devicePixelRatio,2),cw=ov.clientWidth,ch=ov.clientHeight,W=Math.round(cw*u),H=Math.round(ch*u);if(ov.width!=W||ov.height!=H){ov.width=W;ov.height=H}g.clearRect(0,0,W,H);
+const k=Math.max(W/v.videoWidth,H/v.videoHeight),ox=(W-v.videoWidth*k)/2,oy=(H-v.videoHeight*k)/2,now=Date.now();
+const live=tracks.filter(t=>t.name&&now-t.seen<600&&(showPeople||t.cls!='person')),near=live.filter(t=>VEH.includes(t.cls)).sort((a,b)=>b.box[2]*b.box[3]-a.box[2]*a.box[3])[0],used=[];g.font=10*u+'px monospace';
+for(const t of live){t.view=t.view?t.view.map((n,i)=>n+(t.box[i]-n)*.25):[...t.box];const x=t.view[0]*k+ox,y=t.view[1]*k+oy,w=t.view[2]*k,h=t.view[3]*k,hot=t==near,L=Math.min(18*u,w/4,h/4);g.strokeStyle=hot?'#ff4b4b':'#fffc';g.lineWidth=(hot?2.5:1.5)*u;g.beginPath();
+for(const [px,py,dx,dy] of [[x,y,1,1],[x+w,y,-1,1],[x,y+h,1,-1],[x+w,y+h,-1,-1]]){g.moveTo(px+dx*L,py);g.lineTo(px,py);g.lineTo(px,py+dy*L)}g.stroke();
+const text=`${t.type} ${t.col?t.col+' ':''}${Math.round(t.score*100)}%`,tw=g.measureText(text).width+10*u,th=16*u,lx=Math.max(2,Math.min(x,W-tw-2));let ly=Math.max(100*u,Math.min(y-th,H-150*u));
+while(used.some(r=>lx<r[0]+r[2]&&lx+tw>r[0]&&Math.abs(ly-r[1])<th))ly+=th+2;used.push([lx,ly,tw]);g.fillStyle=hot?'#a11d':'#000b';g.fillRect(lx,ly,tw,th);g.fillStyle='#fff';g.fillText(text,lx+5*u,ly+11.5*u)}
+$('lock').hidden=!near;if(near){const [x,y,w,h]=near.box,zw=240,zh=Math.max(1,Math.round(240*h/w));if(z.width!=zw||z.height!=zh){z.width=zw;z.height=zh}zg.drawImage(v,x,y,w,h,0,0,zw,zh);$('info').textContent=near.col+' '+near.type}
+$('stats').textContent=`VIEW ${live.length} // VEH ${total.veh} // PPL ${total.person}`}
+// Detection runs on a reduced copy of the frame
+async function loop(){if(!paused&&!document.hidden){try{const f=Math.min(1,480/v.videoWidth);small.width=Math.round(v.videoWidth*f);small.height=Math.round(v.videoHeight*f);sg.drawImage(v,0,0,small.width,small.height);
+const found=await model.detect(small,15,.5),area=small.width*small.height;update(found.filter(d=>d.bbox[2]*d.bbox[3]<area*.9||d.class=='person').map(d=>({class:d.class,score:d.score,bbox:d.bbox.map(n=>n/f)})));frames++}catch(e){console.error(e)}}setTimeout(loop,10)}
+setInterval(()=>{$('fps').textContent='AI '+frames+' FPS';frames=0},1000);
+$('pause').onclick=e=>{paused=!paused;paused?v.pause():v.play();e.target.textContent=paused?'▶':'❚❚';e.target.classList.toggle('on',paused)};
+$('people').onclick=e=>{showPeople=e.target.classList.toggle('on')};
+$('clean').onclick=e=>e.target.classList.toggle('on',document.body.classList.toggle('clean'));
 function sun(lat,lon){const r=Math.PI/180,d=new Date(),n=(d-Date.UTC(d.getUTCFullYear(),0,0))/864e5,dec=-23.44*r*Math.cos(2*Math.PI*(n+10)/365),h=((d.getUTCHours()+d.getUTCMinutes()/60+lon/15-12)*15)*r,el=Math.asin(Math.sin(lat*r)*Math.sin(dec)+Math.cos(lat*r)*Math.cos(dec)*Math.cos(h))/r;$('sun').textContent='SUN // ELEV '+el.toFixed(1)+'°'}
 function geo(){navigator.geolocation?.watchPosition(p=>{const first=!pos;pos=p.coords;$('gps').textContent=`GPS // ±${pos.accuracy.toFixed(0)}m ${((pos.speed||0)*3.6).toFixed(0)}km/h`;sun(pos.latitude,pos.longitude);if(first)weather()},()=>$('gps').textContent='GPS // DENIED',{enableHighAccuracy:true})}
 async function weather(){try{const j=await(await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${pos.latitude.toFixed(2)}&longitude=${pos.longitude.toFixed(2)}&current=temperature_2m,cloud_cover,wind_speed_10m`)).json(),c=j.current;$('env').textContent=`ENV // ${c.temperature_2m}°C CLOUD ${c.cloud_cover}% WIND ${c.wind_speed_10m}`}catch{$('env').textContent='ENV // OFFLINE'}}
-setInterval(()=>$('time').textContent=new Date().toLocaleString('sv-SE'),200);
-$('go').onclick=async()=>{const b=$('go');try{b.textContent='OPENING CAMERA...';v.srcObject=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment',width:{ideal:1280}},audio:false});await v.play();v.width=v.videoWidth;v.height=v.videoHeight;geo();b.textContent='LOADING MODEL...';model=await cocoSsd.load({base:'lite_mobilenet_v2',modelUrl:'https://cdn.jsdelivr.net/gh/maxorrox-cell/street-hud@main/model.json'});b.remove();loop()}catch(e){b.textContent='ERROR: '+e.message+' (tap to retry)'}};
+$('go').onclick=async()=>{const b=$('go');try{b.textContent='OPENING CAMERA...';v.srcObject=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment',width:{ideal:960}},audio:false});await v.play();v.width=v.videoWidth;v.height=v.videoHeight;geo();b.textContent='LOADING MODEL...';model=await cocoSsd.load({base:'lite_mobilenet_v2',modelUrl:'https://cdn.jsdelivr.net/gh/maxorrox-cell/street-hud@main/model.json'});b.remove();draw();loop()}catch(e){b.textContent='ERROR: '+e.message+' (tap to retry)'}};
 // Large clock with Persian calendar date
 function tick(){const d=new Date();$('hm').textContent=d.toLocaleTimeString('en-GB');$('date').textContent=d.toLocaleDateString('fa-IR',{weekday:'long',day:'numeric',month:'long',year:'numeric'})}tick();setInterval(tick,500);
 // Tap a box to read about that kind of object (only the class name is sent online)
