@@ -16,14 +16,18 @@ figure{display:flex;flex-direction:column;min-width:0;min-height:0}figure canvas
 #card button{background:#222;color:#fff;border:1px solid #666;border-radius:6px;padding:8px 12px;font:13px sans-serif}#links{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin-bottom:8px}#card #links a{text-align:center;background:#a11d;color:#fff;border-radius:6px;padding:6px;margin:0;text-decoration:none}#card #share{width:100%;margin-bottom:8px}
 nav button{width:40px!important;height:40px!important}
 #card textarea{width:100%;min-height:80px;background:#222;color:#fff;border:1px solid #555;border-radius:6px;padding:8px;font:14px sans-serif;margin-bottom:8px}#tr{font:10px sans-serif}
+#words{position:fixed;inset:0;z-index:1;pointer-events:none;overflow:hidden}#words div{position:absolute;background:#fff;color:#000;border-radius:3px;padding:0 3px;font-family:sans-serif;white-space:nowrap;direction:rtl}
+#lstat{position:fixed;z-index:2;left:50%;top:70px;transform:translateX(-50%);background:#000c;border-radius:12px;padding:5px 12px;font:12px sans-serif;direction:rtl;white-space:nowrap}#lstat:empty{display:none}#lens{font:10px sans-serif}nav{gap:5px!important}
+#lens{display:none}.tabs{display:flex;gap:6px;margin-bottom:10px}#card .tabs button{flex:1}#card .tabs button.on{background:#a11d;border-color:#ff4b4b}#card .tabs button.x{flex:0 0 44px}
+#lstat button{margin-right:10px;background:#a11d;color:#fff;border:0;border-radius:8px;padding:3px 10px;font:12px sans-serif}
 </style></head><body>
 <div id="view"><video id="v" playsinline muted></video><canvas id="ov"></canvas><button id="go">START CAMERA</button></div>
 <header><div><b>STREET HUD</b><div id="gps">GPS // --</div><div id="env">ENV // --</div><div id="sun">SUN // --</div><div id="stats"></div><div id="fps"></div></div>
 <div class="r clockbox"><b id="hm"></b><span id="date" dir="rtl"></span></div></header>
-<nav><button id="pause">❚❚</button><button id="people" class="on">PPL</button><button id="clean">UI</button><button id="lang">FA</button><button id="qr">QR</button><button id="tr">ترجمه</button></nav>
+<nav><button id="pause">❚❚</button><button id="people" class="on">PPL</button><button id="clean">UI</button><button id="lang">FA</button><button id="qr">QR</button><button id="tr">ترجمه</button><button id="lens">زنده</button></nav>
 <footer><section id="lock" hidden><div class="red">NEAREST</div><canvas id="zoom"></canvas><div id="info"></div></section>
 <section id="seen"><div>RECENT SEEN</div><div id="reads"></div></section></footer>
-<div id="card" hidden></div>
+<div id="words"></div><div id="lstat"></div><div id="card" hidden></div>
 <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.22.0/dist/tf.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/coco-ssd@2.2.3/dist/coco-ssd.min.js"></script>
 <script>
@@ -42,7 +46,7 @@ function update(dets){const now=Date.now(),free=new Set(tracks);for(const d of d
 if(best){free.delete(best);best.box=best.box.map((n,i)=>n*.4+d.bbox[i]*.6);best.seen=now;best.hits++;best.score=d.score}else{best={box:d.bbox,cls:d.class,type:d.class.toUpperCase(),seen:now,born:now,hits:1,score:d.score};tracks.push(best)}
 if(best.hits==3&&!best.name){const veh=VEH.includes(best.cls);if(veh)total.veh++;if(best.cls=='person')total.person++;best.name=(veh?'VEH ':'OBJ ')+String(next++).padStart(3,'0');best.col=veh?color(best.box):'';if(veh)thumb(best)}}
 tracks=tracks.filter(t=>now-t.seen<1500)}
-let showPeople=true,paused=false,scanning=false,persian=false,frames=0;
+let showPeople=true,paused=false,scanning=false,lensOn=false,reading=false,persian=false,frames=0;
 const FA=Object.fromEntries(`person:آدم,bicycle:دوچرخه,car:ماشین,motorcycle:موتورسیکلت,airplane:هواپیما,bus:اتوبوس,train:قطار,truck:کامیون,boat:قایق,traffic light:چراغ راهنما,fire hydrant:شیر آتش‌نشانی,stop sign:تابلوی ایست,parking meter:پارکومتر,bench:نیمکت,bird:پرنده,cat:گربه,dog:سگ,horse:اسب,sheep:گوسفند,cow:گاو,elephant:فیل,bear:خرس,zebra:گورخر,giraffe:زرافه,backpack:کوله‌پشتی,umbrella:چتر,handbag:کیف دستی,tie:کراوات,suitcase:چمدان,frisbee:فریزبی,skis:اسکی,snowboard:اسنوبرد,sports ball:توپ,kite:بادبادک,baseball bat:چوب بیسبال,baseball glove:دستکش بیسبال,skateboard:اسکیت‌برد,surfboard:تخته موج‌سواری,tennis racket:راکت تنیس,bottle:بطری,wine glass:جام,cup:فنجان,fork:چنگال,knife:چاقو,spoon:قاشق,bowl:کاسه,banana:موز,apple:سیب,sandwich:ساندویچ,orange:پرتقال,broccoli:بروکلی,carrot:هویج,hot dog:هات‌داگ,pizza:پیتزا,donut:دونات,cake:کیک,chair:صندلی,couch:مبل,potted plant:گلدان,bed:تخت,dining table:میز غذاخوری,toilet:توالت,tv:تلویزیون,laptop:لپ‌تاپ,mouse:موس,remote:ریموت,keyboard:کیبورد,cell phone:گوشی موبایل,microwave:مایکروویو,oven:فر,toaster:توستر,sink:سینک,refrigerator:یخچال,book:کتاب,clock:ساعت,vase:گلدان تزئینی,scissors:قیچی,teddy bear:خرس عروسکی,hair drier:سشوار,toothbrush:مسواک`.split(',').map(p=>p.split(':')));
 const FACOL={BLACK:'مشکی',WHITE:'سفید',GRAY:'خاکستری',RED:'قرمز',YELLOW:'زرد',GREEN:'سبز',BLUE:'آبی',PURPLE:'بنفش'};
 const label=t=>persian?(FA[t.cls]||t.type)+(t.col?' '+FACOL[t.col]:''):t.type+(t.col?' '+t.col:'');
@@ -50,7 +54,7 @@ const small=document.createElement('canvas'),sg=small.getContext('2d');
 // Drawing runs every screen frame; boxes glide toward the latest detection
 function draw(){requestAnimationFrame(draw);if(!v.videoWidth||paused)return;const u=Math.min(devicePixelRatio,2),cw=ov.clientWidth,ch=ov.clientHeight,W=Math.round(cw*u),H=Math.round(ch*u);if(ov.width!=W||ov.height!=H){ov.width=W;ov.height=H}g.clearRect(0,0,W,H);
 const k=Math.max(W/v.videoWidth,H/v.videoHeight),ox=(W-v.videoWidth*k)/2,oy=(H-v.videoHeight*k)/2,now=Date.now();
-const live=scanning?[]:tracks.filter(t=>t.name&&now-t.seen<600&&(showPeople||t.cls!='person')),near=live.filter(t=>VEH.includes(t.cls)).sort((a,b)=>b.box[2]*b.box[3]-a.box[2]*a.box[3])[0],used=[];g.font=10*u+'px monospace';
+const live=scanning||lensOn?[]:tracks.filter(t=>t.name&&now-t.seen<600&&(showPeople||t.cls!='person')),near=live.filter(t=>VEH.includes(t.cls)).sort((a,b)=>b.box[2]*b.box[3]-a.box[2]*a.box[3])[0],used=[];g.font=10*u+'px monospace';
 for(const t of live){t.view=t.view?t.view.map((n,i)=>n+(t.box[i]-n)*.25):[...t.box];const x=t.view[0]*k+ox,y=t.view[1]*k+oy,w=t.view[2]*k,h=t.view[3]*k,hot=t==near,L=Math.min(18*u,w/4,h/4);g.strokeStyle=hot?'#ff4b4b':'#fffc';g.lineWidth=(hot?2.5:1.5)*u;g.beginPath();
 for(const [px,py,dx,dy] of [[x,y,1,1],[x+w,y,-1,1],[x,y+h,1,-1],[x+w,y+h,-1,-1]]){g.moveTo(px+dx*L,py);g.lineTo(px,py);g.lineTo(px,py+dy*L)}g.stroke();
 const text='\u2066\u2068'+label(t)+'\u2069 '+Math.round(t.score*100)+'%\u2069',tw=g.measureText(text).width+10*u,th=16*u,lx=Math.max(2,Math.min(x,W-tw-2));let ly=Math.max(100*u,Math.min(y-th,H-150*u));
@@ -58,7 +62,7 @@ while(used.some(r=>lx<r[0]+r[2]&&lx+tw>r[0]&&Math.abs(ly-r[1])<th))ly+=th+2;used
 $('lock').hidden=!near;if(near){const [x,y,w,h]=near.box,zw=240,zh=Math.max(1,Math.round(240*h/w));if(z.width!=zw||z.height!=zh){z.width=zw;z.height=zh}zg.drawImage(v,x,y,w,h,0,0,zw,zh);$('info').textContent=label(near)}
 $('stats').textContent=`VIEW ${live.length} // VEH ${total.veh} // PPL ${total.person}`}
 // Detection runs on a reduced copy of the frame
-async function loop(){if(!paused&&!scanning&&!document.hidden){try{const f=Math.min(1,480/v.videoWidth);small.width=Math.round(v.videoWidth*f);small.height=Math.round(v.videoHeight*f);sg.drawImage(v,0,0,small.width,small.height);
+async function loop(){if(!paused&&!scanning&&!reading&&!document.hidden){try{const f=Math.min(1,480/v.videoWidth);small.width=Math.round(v.videoWidth*f);small.height=Math.round(v.videoHeight*f);sg.drawImage(v,0,0,small.width,small.height);
 const found=await model.detect(small,15,.5),area=small.width*small.height;update(found.filter(d=>{const a=d.bbox[2]*d.bbox[3]/area;if(['bed','dining table','couch','tv','refrigerator'].includes(d.class))return a<.6&&d.score>.65;if(d.class=='book')return d.score>.6;return a<.9||d.class=='person'}).map(d=>({class:d.class,score:d.score,bbox:d.bbox.map(n=>n/f)})));frames++}catch(e){console.error(e)}}setTimeout(loop,10)}
 setInterval(()=>{$('fps').textContent='AI '+frames+' FPS';frames=0},1000);
 $('pause').onclick=e=>{paused=!paused;paused?v.pause():v.play();e.target.textContent=paused?'▶':'❚❚';e.target.classList.toggle('on',paused)};
@@ -113,13 +117,26 @@ $('qr').onclick=async()=>{if(scanning)return stopScan();if(!model||paused)return
 // English to Persian translation of typed or pasted text
 async function translate(text){const parts=text.match(/[\s\S]{1,450}(?=\s|$)|[\s\S]{1,450}/g)||[],out=[];
 for(const p of parts){const r=await fetch('https://api.mymemory.translated.net/get?langpair=en|fa&q='+encodeURIComponent(p.trim()));const j=await r.json();if(!r.ok||j.responseStatus!=200)throw Error(j.responseDetails||r.status);out.push(j.responseData.translatedText)}return out.join(' ')}
-$('tr').onclick=()=>{stopScan();const c=$('card');ask++;c.hidden=false;c.dir='rtl';c.textContent='';document.body.classList.add('reading');
-const input=el('textarea',{placeholder:'متن انگلیسی را اینجا بنویس یا بچسبان',dir:'auto',maxLength:2000}),out=el('div',{});out.style.cssText='margin-top:8px;white-space:pre-wrap';
-const go=el('button',{textContent:'ترجمه کن',onclick:async()=>{const text=input.value.trim();if(!text)return;const id=++ask;out.textContent='در حال ترجمه...';const google=el('a',{textContent:'باز کردن در مترجم گوگل',href:'https://translate.google.com/?sl=en&tl=fa&op=translate&text='+encodeURIComponent(text),target:'_blank',rel:'noopener'});
-try{const t=await translate(text);if(id!=ask)return;out.textContent=t+'\n';out.append(el('button',{textContent:'کپی',onclick:e=>navigator.clipboard.writeText(t).then(()=>e.target.textContent='کپی شد')}),' ',google)}catch{if(id!=ask)return;out.textContent='ترجمه نشد. ';out.append(google)}}});
-c.append(el('b',{textContent:'ترجمه‌ی انگلیسی به فارسی'}),input,go,' ',el('button',{textContent:'✕',onclick:close}));
-// Printed text: hand a photo to Google Lens, which reads and translates it
-if(v.videoWidth){const cv=el('canvas',{width:v.videoWidth,height:v.videoHeight});cv.getContext('2d').drawImage(v,0,0);
-cv.toBlob(blob=>{if(!blob)return;const file=new File([blob],'text.jpg',{type:'image/jpeg'});if(navigator.canShare?.({files:[file]}))go.before(el('button',{textContent:'عکس متن ← Lens',onclick:()=>navigator.share({files:[file]}).catch(()=>{})}),' ')},'image/jpeg',.92)}
-c.append(out)};
+$('tr').onclick=()=>$('lens').click();
+// Live translation: read English words in view and lay Persian over them
+let ocr,session=0;const cache=new Map(),shot=document.createElement('canvas');
+// Only ordinary words: anything containing digits (codes, number plates, phone numbers) is dropped
+const clean=t=>t.split(/\s+/).filter(w=>/^["'(]*[A-Za-z][A-Za-z'’-]*[.,:;!?)"']*$/.test(w)).join(' ');
+async function makeOcr(){if(!window.Tesseract)await new Promise((ok,no)=>document.head.append(el('script',{src:'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js',onload:ok,onerror:()=>no(Error('load'))})));
+return Tesseract.createWorker('eng',1,{logger:m=>{if(lensOn&&m.status.startsWith('loading')&&!ocr)status('دانلود متن‌خوان... '+Math.round(m.progress*100)+'%')}})}
+async function read(id){if(id!=session)return;if(paused||document.hidden)return setTimeout(read,500,id);
+try{if(tracks.some(t=>VEH.includes(t.cls)&&Date.now()-t.seen<1500)){$('words').textContent='';status('ترجمه روی ماشین‌ها غیرفعال است');reading=false;return setTimeout(read,1000,id)}
+reading=true;const f=Math.min(1,960/v.videoWidth);shot.width=v.videoWidth*f;shot.height=v.videoHeight*f;shot.getContext('2d').drawImage(v,0,0,shot.width,shot.height);
+const {data}=await ocr.recognize(shot);const lines=data.lines.filter(l=>l.confidence>60).map(l=>({text:clean(l.text),box:l.bbox})).filter(l=>l.text.replace(/[^A-Za-z]/g,'').length>2).slice(0,8);
+for(const l of lines){const key=l.text.toLowerCase();if(!cache.has(key))cache.set(key,await translate(key));l.fa=cache.get(key)}
+if(id!=session)return;const box=$('words');box.textContent='';const W=ov.clientWidth,H=ov.clientHeight,k=Math.max(W/v.videoWidth,H/v.videoHeight),ox=(W-v.videoWidth*k)/2,oy=(H-v.videoHeight*k)/2,q=k/f;
+for(const l of lines){const d=el('div',{textContent:l.fa}),h=(l.box.y1-l.box.y0)*q,size=Math.max(11,Math.min(28,h*.75));d.style.cssText=`left:${Math.max(0,l.box.x0*q+ox)}px;top:${l.box.y0*q+oy}px;min-width:${(l.box.x1-l.box.x0)*q}px;min-height:${h}px;font-size:${size}px`;box.append(d)}
+status(lines.length?'برای ثابت ماندن ❚❚ را بزن':'متن را نزدیک و ثابت بگیر')}
+catch(e){console.error(e);if(id==session)status('ترجمه نشد، تلاش دوباره...')}
+reading=false;setTimeout(read,1200,id)}
+const status=text=>{const s=$('lstat');s.textContent=text;s.append(el('button',{textContent:'پایان',onclick:stopLens}))};
+function stopLens(){$('tr').classList.remove('on');lensOn=false;reading=false;session++;$('words').textContent='';$('lstat').textContent='';$('lens').classList.remove('on')}
+$('lens').onclick=async()=>{if(lensOn)return stopLens();if(!model||paused)return;stopScan();close();lensOn=true;const id=++session;$('tr').classList.add('on');status('آماده‌سازی متن‌خوان...');
+try{if(!ocr){const w=await makeOcr();ocr=w}if(id==session){status('در حال خواندن...');read(id)}}catch(e){console.error(e);stopLens();$('lstat').textContent='متن‌خوان دانلود نشد، دوباره بزن'}};
+$('qr').addEventListener('click',stopLens);
 </script></body></html>
