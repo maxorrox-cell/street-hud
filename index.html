@@ -24,6 +24,10 @@ nav button{width:40px!important;height:40px!important}
 #setup button{background:#a11d;color:#fff;border:0;border-radius:8px;padding:12px 20px;font:14px sans-serif}#setup button.alt{background:none;border:1px solid #555}#setup progress{width:80%;accent-color:#ff4b4b}
 #cam{position:fixed;z-index:2;right:8px;top:calc(62px + env(safe-area-inset-top));display:flex;gap:6px}#cam button{height:32px;min-width:32px;border-radius:16px;border:1px solid #fff5;background:#000a;color:#fff;font:13px monospace;padding:0 6px}#cam button.on{border-color:#ff4b4b;background:#a11d}
 #lstat{top:112px!important}#toast{position:fixed;z-index:3;left:50%;top:150px;transform:translateX(-50%);background:#000d;border-radius:10px;padding:6px 12px;font:12px sans-serif;direction:rtl;white-space:nowrap}#toast:empty{display:none}
+#aim{position:fixed;z-index:1;left:5vw;width:90vw;top:26vh;height:22vh;border:2px solid #ff4b4b;border-radius:10px;box-shadow:0 0 0 100vmax #0007;pointer-events:none}
+#result{position:fixed;z-index:2;left:5vw;right:60px;top:calc(48vh + 10px);max-height:34vh;overflow:auto;background:#000e;border-radius:10px;padding:10px 12px;font:17px/1.9 sans-serif;direction:rtl}
+#result small{display:block;direction:ltr;text-align:left;color:#aaa;font:11px/1.5 sans-serif;margin-top:6px}#result .row{display:flex;gap:8px;margin-top:8px}#result a,#result button{background:#a11d;color:#fff;border:0;border-radius:8px;padding:4px 10px;font:12px sans-serif;text-decoration:none}
+body.lens footer,body.lens #cam,body.lens header div:not(.clockbox){display:none}body.lens #ov{visibility:hidden}body.lens #lstat{top:calc(26vh - 46px)!important}#aim[hidden],#result[hidden]{display:none}
 </style></head><body>
 <div id="view"><video id="v" playsinline muted></video><canvas id="ov"></canvas><button id="go">START CAMERA</button></div>
 <header><div><b>STREET HUD</b><div id="gps">GPS // --</div><div id="env">ENV // --</div><div id="sun">SUN // --</div><div id="stats"></div><div id="fps"></div></div>
@@ -31,7 +35,7 @@ nav button{width:40px!important;height:40px!important}
 <nav><button id="pause">❚❚</button><button id="people" class="on">PPL</button><button id="clean">UI</button><button id="lang">FA</button><button id="qr">QR</button><button id="tr">ترجمه</button><button id="lens">زنده</button><button id="up">آپدیت</button></nav>
 <footer><section id="lock" hidden><div class="red">NEAREST</div><canvas id="zoom"></canvas><div id="info"></div></section>
 <section id="seen"><div>RECENT SEEN</div><div id="reads"></div></section></footer>
-<div id="words"></div><div id="lstat"></div><div id="card" hidden></div><div id="cam"><button id="flash">⚡</button><button id="photo">📷</button><button id="rec">⏺</button></div><div id="toast"></div><div id="setup" hidden></div>
+<div id="words"></div><div id="aim" hidden></div><div id="result" hidden></div><div id="lstat"></div><div id="card" hidden></div><div id="cam"><button id="flash">⚡</button><button id="photo">📷</button><button id="rec">⏺</button></div><div id="toast"></div><div id="setup" hidden></div>
 <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.22.0/dist/tf.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/coco-ssd@2.2.3/dist/coco-ssd.min.js"></script>
 <script>
@@ -128,28 +132,35 @@ let ocr,session=0;const cache=new Map(),shot=document.createElement('canvas');
 const clean=t=>t.split(/\s+/).filter(w=>/^["'(]*[A-Za-z][A-Za-z'’-]*[.,:;!?)"']*$/.test(w)).join(' ');
 async function makeOcr(){if(!window.Tesseract)await new Promise((ok,no)=>document.head.append(el('script',{src:'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js',onload:ok,onerror:()=>no(Error('load'))})));
 const w=await Tesseract.createWorker('eng',1,{logger:m=>{if(lensOn&&m.status.startsWith('loading')&&!ocr)status('دانلود متن‌خوان... '+Math.round(m.progress*100)+'%')}});
-await w.setParameters({tessedit_pageseg_mode:'11'});return w}
+await w.setParameters({tessedit_pageseg_mode:'3'});return w}
+let lastText='';
+// Only the framed area is read: a patterned background elsewhere would turn into false letters
+function frame(){const a=$('aim').getBoundingClientRect(),o=ov.getBoundingClientRect(),k=Math.max(o.width/v.videoWidth,o.height/v.videoHeight),x=(a.left-o.left-(o.width-v.videoWidth*k)/2)/k,y=(a.top-o.top-(o.height-v.videoHeight*k)/2)/k,w=a.width/k,h=a.height/k;
+shot.width=1200;shot.height=Math.round(1200*h/w);const c=shot.getContext('2d',{willReadFrequently:true});c.imageSmoothingQuality='high';c.drawImage(v,x,y,w,h,0,0,shot.width,shot.height);
+// Gray, then stretch contrast between the darkest and lightest 1%
+const img=c.getImageData(0,0,shot.width,shot.height),d=img.data,hist=new Array(256).fill(0);for(let i=0;i<d.length;i+=4){const g=Math.round(d[i]*.3+d[i+1]*.59+d[i+2]*.11);d[i]=g;hist[g]++}
+const cut=d.length/400;let lo=0,hi=255;for(let n=0;(n+=hist[lo])<cut;)lo++;for(let n=0;(n+=hist[hi])<cut;)hi--;const m=255/Math.max(40,hi-lo);for(let i=0;i<d.length;i+=4)d[i]=d[i+1]=d[i+2]=(d[i]-lo)*m;c.putImageData(img,0,0)}
+function show(en,fa){const r=$('result');r.hidden=false;r.textContent='';const row=el('div',{className:'row'});
+row.append(el('button',{textContent:'کپی',onclick:e=>navigator.clipboard.writeText(fa).then(()=>e.target.textContent='کپی شد')}),el('a',{textContent:'مترجم گوگل',href:'https://translate.google.com/?sl=en&tl=fa&op=translate&text='+encodeURIComponent(en),target:'_blank',rel:'noopener'}));
+shot.toBlob(b=>{if(!b)return;const file=new File([b],'text.jpg',{type:'image/jpeg'});if(navigator.canShare?.({files:[file]}))row.append(el('button',{textContent:'Google Lens',onclick:()=>navigator.share({files:[file]}).catch(()=>{})}))},'image/jpeg',.92);
+r.append(el('div',{textContent:fa}),el('small',{textContent:en}),row)}
 async function read(id){if(id!=session)return;if(paused||document.hidden)return setTimeout(read,500,id);
-try{if(tracks.some(t=>VEH.includes(t.cls)&&Date.now()-t.seen<1500)){$('words').textContent='';status('ترجمه روی ماشین‌ها غیرفعال است');reading=false;return setTimeout(read,1000,id)}
-reading=true;
-// Read only what is on screen, enlarged and in high-contrast gray
-const sk=Math.max(ov.clientWidth/v.videoWidth,ov.clientHeight/v.videoHeight),cw=ov.clientWidth/sk,ch=ov.clientHeight/sk,cx=(v.videoWidth-cw)/2,cy=(v.videoHeight-ch)/2,f=Math.min(3,1100/cw,2200/ch);
-shot.width=Math.round(cw*f);shot.height=Math.round(ch*f);const sc=shot.getContext('2d');sc.filter='grayscale(1) contrast(1.4)';sc.drawImage(v,cx,cy,cw,ch,0,0,shot.width,shot.height);
-const {data}=await ocr.recognize(shot);
-// Keep the confident words of each line, then join lines that belong to one block of text
-const found=[];for(const l of data.lines){const words=(l.words||[l]).filter(w=>w.confidence>50),text=clean(words.map(w=>w.text.trim()).join(' '));if(text.replace(/[^A-Za-z]/g,'').length>2)found.push({text,box:{...l.bbox}})}
-found.sort((a,b)=>a.box.y0-b.box.y0);const lines=[];for(const l of found){const h=l.box.y1-l.box.y0,prev=lines.find(p=>l.box.y0-p.box.y1<p.h*.8&&l.box.y0-p.box.y1>-p.h*.5&&Math.abs(l.box.x0-p.box.x0)<p.h*2&&h/p.h>.65&&h/p.h<1.5);
-if(prev){prev.text+=' '+l.text;prev.box.x1=Math.max(prev.box.x1,l.box.x1);prev.box.y1=l.box.y1;prev.rows++}else lines.push({...l,h,rows:1})}
-lines.splice(8);for(const l of lines)if(l.text==l.text.toUpperCase())l.text=l.text.toLowerCase();
-for(const l of lines){const key=l.text.toLowerCase();if(!cache.has(key))cache.set(key,await translate(key));l.fa=cache.get(key)}
-if(id!=session)return;const box=$('words');box.textContent='';const q=sk/f;
-for(const l of lines){const d=el('div',{textContent:l.fa}),h=(l.box.y1-l.box.y0)*q,size=Math.max(12,Math.min(24,l.h*q*.75)),left=Math.max(4,Math.min(l.box.x0*q,ov.clientWidth-120));d.style.cssText=`left:${left}px;top:${l.box.y0*q}px;min-width:${Math.min((l.box.x1-l.box.x0)*q,ov.clientWidth-left-4)}px;max-width:${ov.clientWidth-left-4}px;min-height:${h}px;font-size:${size}px;white-space:normal`;box.append(d)}
-status(lines.length?'برای ثابت ماندن ❚❚ را بزن':'متن را نزدیک و ثابت بگیر')}
+try{if(tracks.some(t=>VEH.includes(t.cls)&&Date.now()-t.seen<1500)){$('result').hidden=true;lastText='';status('ترجمه روی ماشین‌ها غیرفعال است');reading=false;return setTimeout(read,1000,id)}
+reading=true;frame();const {data}=await ocr.recognize(shot);const lines=[];
+for(const l of data.lines){const words=(l.words||[l]).filter(w=>w.confidence>45),text=clean(words.map(w=>w.text.trim()).join(' ')),avg=words.reduce((n,w)=>n+w.confidence,0)/(words.length||1);if(text.replace(/[^A-Za-z]/g,'').length>3&&/[aeiouy]/i.test(text)&&avg>68)lines.push(text)}
+let en=lines.join(' ');if(en==en.toUpperCase())en=en.toLowerCase().replace(/^./,c=>c.toUpperCase());
+if(id!=session||paused){}
+else if(!en)status('متن را داخل کادر قرمز، نزدیک و ثابت بگیر');
+else{const key=en.toLowerCase();
+// A clearly shorter reading of the same text is a bad frame: keep the better result
+if(!(lastText.includes(key)&&key!=lastText)){if(!cache.has(key))cache.set(key,await translate(en));if(id==session){lastText=key;show(en,cache.get(key))}}
+if(id==session)status('برای ثابت ماندن ❚❚ را بزن')}}
 catch(e){console.error(e);if(id==session)status('ترجمه نشد، تلاش دوباره...')}
-reading=false;setTimeout(read,1200,id)}
+reading=false;setTimeout(read,900,id)}
+function lensView(on){document.body.classList.toggle('lens',on);$('aim').hidden=!on;$('result').hidden=true;lastText=''}
 const status=text=>{const s=$('lstat');s.textContent=text;s.append(el('button',{textContent:'پایان',onclick:stopLens}))};
-function stopLens(){$('tr').classList.remove('on');lensOn=false;reading=false;session++;$('words').textContent='';$('lstat').textContent='';$('lens').classList.remove('on')}
-$('lens').onclick=async()=>{if(lensOn)return stopLens();if(!model||paused)return;stopScan();close();lensOn=true;const id=++session;$('tr').classList.add('on');status('آماده‌سازی متن‌خوان...');
+function stopLens(){lensView(false);$('tr').classList.remove('on');lensOn=false;reading=false;session++;$('words').textContent='';$('lstat').textContent='';$('lens').classList.remove('on')}
+$('lens').onclick=async()=>{if(lensOn)return stopLens();if(!model||paused)return;stopScan();close();lensOn=true;const id=++session;$('tr').classList.add('on');lensView(true);status('آماده‌سازی متن‌خوان...');
 try{if(!ocr){const w=await makeOcr();ocr=w}if(id==session){status('در حال خواندن...');read(id)}}catch(e){console.error(e);stopLens();$('lstat').textContent='متن‌خوان دانلود نشد، دوباره بزن'}};
 $('qr').addEventListener('click',stopLens);
 // Flash, photo and video. Files are saved only on this phone; video has no sound
