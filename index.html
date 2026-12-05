@@ -57,6 +57,10 @@ tracks=tracks.filter(t=>now-t.seen<1500)}
 let showPeople=true,paused=false,scanning=false,lensOn=false,reading=false,persian=false,frames=0;
 const FA=Object.fromEntries(`person:آدم,bicycle:دوچرخه,car:ماشین,motorcycle:موتورسیکلت,airplane:هواپیما,bus:اتوبوس,train:قطار,truck:کامیون,boat:قایق,traffic light:چراغ راهنما,fire hydrant:شیر آتش‌نشانی,stop sign:تابلوی ایست,parking meter:پارکومتر,bench:نیمکت,bird:پرنده,cat:گربه,dog:سگ,horse:اسب,sheep:گوسفند,cow:گاو,elephant:فیل,bear:خرس,zebra:گورخر,giraffe:زرافه,backpack:کوله‌پشتی,umbrella:چتر,handbag:کیف دستی,tie:کراوات,suitcase:چمدان,frisbee:فریزبی,skis:اسکی,snowboard:اسنوبرد,sports ball:توپ,kite:بادبادک,baseball bat:چوب بیسبال,baseball glove:دستکش بیسبال,skateboard:اسکیت‌برد,surfboard:تخته موج‌سواری,tennis racket:راکت تنیس,bottle:بطری,wine glass:جام,cup:فنجان,fork:چنگال,knife:چاقو,spoon:قاشق,bowl:کاسه,banana:موز,apple:سیب,sandwich:ساندویچ,orange:پرتقال,broccoli:بروکلی,carrot:هویج,hot dog:هات‌داگ,pizza:پیتزا,donut:دونات,cake:کیک,chair:صندلی,couch:مبل,potted plant:گلدان,bed:تخت,dining table:میز غذاخوری,toilet:توالت,tv:تلویزیون,laptop:لپ‌تاپ,mouse:موس,remote:ریموت,keyboard:کیبورد,cell phone:گوشی موبایل,microwave:مایکروویو,oven:فر,toaster:توستر,sink:سینک,refrigerator:یخچال,book:کتاب,clock:ساعت,vase:گلدان تزئینی,scissors:قیچی,teddy bear:خرس عروسکی,hair drier:سشوار,toothbrush:مسواک`.split(',').map(p=>p.split(':')));
 const FACOL={BLACK:'مشکی',WHITE:'سفید',GRAY:'خاکستری',RED:'قرمز',YELLOW:'زرد',GREEN:'سبز',BLUE:'آبی',PURPLE:'بنفش'};
+// Estimates only: assumes a typical real height per class and a typical phone lens
+const HEIGHT={person:1.7,bicycle:1,car:1.5,motorcycle:1.1,bus:3,truck:3,dog:.5,cat:.3,chair:.95,couch:.85,bed:.6,'dining table':.75,tv:.6,laptop:.24,mouse:.04,remote:.18,keyboard:.05,'cell phone':.15,bottle:.25,cup:.1,'wine glass':.18,bowl:.08,book:.23,clock:.3,vase:.3,backpack:.45,handbag:.3,suitcase:.65,'sports ball':.2,'potted plant':.45,refrigerator:1.7,microwave:.3,oven:.85,toilet:.75,sink:.2,'teddy bear':.35,scissors:.18,'traffic light':.9,'stop sign':.75,bench:.85,umbrella:.8};
+const cm=m=>m<1?Math.round(m*100)+'cm':m.toFixed(1)+'m';
+function measure(t){const H=HEIGHT[t.cls];if(!H||!v.videoWidth)return '';const [x,y,w,h]=t.box;if(y<4||y+h>v.videoHeight-4)return '';const f=Math.max(v.videoWidth,v.videoHeight)/1.3,d=H*f/h;return `~${d.toFixed(1)}m  ~${cm(w*d/f)}×${cm(H)}`}
 const label=t=>persian?(FA[t.cls]||t.type)+(t.col?' '+FACOL[t.col]:''):t.type+(t.col?' '+t.col:'');
 const small=document.createElement('canvas'),sg=small.getContext('2d');
 // Drawing runs every screen frame; boxes glide toward the latest detection
@@ -66,12 +70,12 @@ const live=scanning||lensOn?[]:tracks.filter(t=>t.name&&now-t.seen<600&&(showPeo
 for(const t of live){t.view=t.view?t.view.map((n,i)=>n+(t.box[i]-n)*.25):[...t.box];const x=t.view[0]*k+ox,y=t.view[1]*k+oy,w=t.view[2]*k,h=t.view[3]*k,hot=t==near,L=Math.min(18*u,w/4,h/4);g.strokeStyle=hot?'#ff4b4b':'#fffc';g.lineWidth=(hot?2.5:1.5)*u;g.beginPath();
 for(const [px,py,dx,dy] of [[x,y,1,1],[x+w,y,-1,1],[x,y+h,1,-1],[x+w,y+h,-1,-1]]){g.moveTo(px+dx*L,py);g.lineTo(px,py);g.lineTo(px,py+dy*L)}g.stroke();
 const text='\u2066\u2068'+label(t)+'\u2069 '+Math.round(t.score*100)+'%\u2069',tw=g.measureText(text).width+10*u,th=16*u,lx=Math.max(2,Math.min(x,W-tw-2));let ly=Math.max(100*u,Math.min(y-th,H-150*u));
-while(used.some(r=>lx<r[0]+r[2]&&lx+tw>r[0]&&Math.abs(ly-r[1])<th))ly+=th+2;used.push([lx,ly,tw]);g.fillStyle=hot?'#a11d':'#000b';g.fillRect(lx,ly,tw,th);g.fillStyle='#fff';g.fillText(text,lx+5*u,ly+11.5*u)}
+const m=measure(t),bw=Math.max(tw,m?g.measureText(m).width+10*u:0),bh=m?th*2-3*u:th;while(used.some(r=>lx<r[0]+r[2]&&lx+bw>r[0]&&ly<r[1]+r[3]&&ly+bh>r[1]))ly+=th+2;used.push([lx,ly,bw,bh]);g.fillStyle=hot?'#a11d':'#000b';g.fillRect(lx,ly,bw,bh);g.fillStyle='#fff';g.fillText(text,lx+5*u,ly+11.5*u);if(m){g.fillStyle='#9fe';g.fillText(m,lx+5*u,ly+23*u)}}
 $('lock').hidden=!near;if(near){const [x,y,w,h]=near.box,zw=240,zh=Math.max(1,Math.round(240*h/w));if(z.width!=zw||z.height!=zh){z.width=zw;z.height=zh}zg.drawImage(v,x,y,w,h,0,0,zw,zh);$('info').textContent=label(near)}
 $('stats').textContent=`VIEW ${live.length} // VEH ${total.veh} // PPL ${total.person}`}
 // Detection runs on a reduced copy of the frame
-async function loop(){if(!paused&&!scanning&&!reading&&!document.hidden){try{const f=Math.min(1,480/v.videoWidth);small.width=Math.round(v.videoWidth*f);small.height=Math.round(v.videoHeight*f);sg.drawImage(v,0,0,small.width,small.height);
-const found=await model.detect(small,15,.5),area=small.width*small.height;update(found.filter(d=>{const a=d.bbox[2]*d.bbox[3]/area;if(['bed','dining table','couch','tv','refrigerator'].includes(d.class))return a<.6&&d.score>.65;if(d.class=='book')return d.score>.6;return a<.9||d.class=='person'}).map(d=>({class:d.class,score:d.score,bbox:d.bbox.map(n=>n/f)})));frames++}catch(e){console.error(e)}}setTimeout(loop,10)}
+async function loop(){if(!paused&&!scanning&&!reading&&!document.hidden){try{const f=Math.min(1,360/v.videoWidth);small.width=Math.round(v.videoWidth*f);small.height=Math.round(v.videoHeight*f);sg.drawImage(v,0,0,small.width,small.height);
+const found=await model.detect(small,20,.43),area=small.width*small.height;update(found.filter(d=>{const a=d.bbox[2]*d.bbox[3]/area;if(['bed','dining table','couch','tv','refrigerator'].includes(d.class))return a<.6&&d.score>.65;if(d.class=='book')return d.score>.6;return a<.9||d.class=='person'}).map(d=>({class:d.class,score:d.score,bbox:d.bbox.map(n=>n/f)})));frames++}catch(e){console.error(e)}}requestAnimationFrame(()=>loop())}
 setInterval(()=>{$('fps').textContent='AI '+frames+' FPS';frames=0},1000);
 $('pause').onclick=e=>{paused=!paused;paused?v.pause():v.play();e.target.textContent=paused?'▶':'❚❚';e.target.classList.toggle('on',paused)};
 $('people').onclick=e=>{showPeople=e.target.classList.toggle('on')};
@@ -144,24 +148,26 @@ function show(en,fa){const r=$('result');r.hidden=false;r.textContent='';const r
 row.append(el('button',{textContent:'کپی',onclick:e=>navigator.clipboard.writeText(fa).then(()=>e.target.textContent='کپی شد')}),el('a',{textContent:'مترجم گوگل',href:'https://translate.google.com/?sl=en&tl=fa&op=translate&text='+encodeURIComponent(en),target:'_blank',rel:'noopener'}));
 shot.toBlob(b=>{if(!b)return;const file=new File([b],'text.jpg',{type:'image/jpeg'});if(navigator.canShare?.({files:[file]}))row.append(el('button',{textContent:'Google Lens',onclick:()=>navigator.share({files:[file]}).catch(()=>{})}))},'image/jpeg',.92);
 r.append(el('div',{textContent:fa}),el('small',{textContent:en}),row)}
-async function read(id){if(id!=session)return;if(paused||document.hidden)return setTimeout(read,500,id);
-try{if(tracks.some(t=>VEH.includes(t.cls)&&Date.now()-t.seen<1500)){$('result').hidden=true;lastText='';status('ترجمه روی ماشین‌ها غیرفعال است');reading=false;return setTimeout(read,1000,id)}
-reading=true;frame();const {data}=await ocr.recognize(shot);const lines=[];
-for(const l of data.lines){const words=(l.words||[l]).filter(w=>w.confidence>45),text=clean(words.map(w=>w.text.trim()).join(' ')),avg=words.reduce((n,w)=>n+w.confidence,0)/(words.length||1);if(text.replace(/[^A-Za-z]/g,'').length>3&&/[aeiouy]/i.test(text)&&avg>68)lines.push(text)}
-let en=lines.join(' ');if(en==en.toUpperCase())en=en.toLowerCase().replace(/^./,c=>c.toUpperCase());
-if(id!=session||paused){}
-else if(!en)status('متن را داخل کادر قرمز، نزدیک و ثابت بگیر');
-else{const key=en.toLowerCase();
-// A clearly shorter reading of the same text is a bad frame: keep the better result
-if(!(lastText.includes(key)&&key!=lastText)){if(!cache.has(key))cache.set(key,await translate(en));if(id==session){lastText=key;show(en,cache.get(key))}}
-if(id==session)status('برای ثابت ماندن ❚❚ را بزن')}}
-catch(e){console.error(e);if(id==session)status('ترجمه نشد، تلاش دوباره...')}
-reading=false;setTimeout(read,900,id)}
+function button(text,fn){const s=$('lstat');s.textContent=text[0];for(const [n,f] of fn)s.append(el('button',{textContent:n,onclick:f}))}
+const ready=()=>button(['متن را در کادر بگیر'],[['ترجمه کن',()=>read(session)],['پایان',stopLens]]);
+function again(){session++;reading=false;$('words').textContent='';$('result').hidden=true;if(!paused)v.play();ready()}
+async function read(id){if(id!=session||reading||paused)return;
+if(tracks.some(t=>VEH.includes(t.cls)&&Date.now()-t.seen<1500))return button(['ترجمه روی ماشین‌ها غیرفعال است'],[['دوباره',ready],['پایان',stopLens]]);
+try{reading=true;v.pause();button(['در حال خواندن...'],[['لغو',again]]);frame();const {data}=await ocr.recognize(shot);if(id!=session)return;const lines=[];
+for(const l of data.lines){const words=(l.words||[l]).filter(w=>w.confidence>45),text=clean(words.map(w=>w.text.trim()).join(' ')),avg=words.reduce((n,w)=>n+w.confidence,0)/(words.length||1);if(text.replace(/[^A-Za-z]/g,'').length>2&&/[aeiouy]/i.test(text)&&avg>65)lines.push({text:text==text.toUpperCase()?text.toLowerCase():text,box:l.bbox})}
+if(!lines.length){again();return button(['متنی خوانده نشد؛ نزدیک‌تر بگیر'],[['ترجمه کن',()=>read(session)],['پایان',stopLens]])}
+lines.splice(8);button(['در حال ترجمه...'],[['لغو',again]]);
+await Promise.all(lines.map(async l=>{const k=l.text.toLowerCase();if(!cache.has(k))cache.set(k,await translate(l.text));l.fa=cache.get(k)}));if(id!=session)return;
+const a=$('aim').getBoundingClientRect(),o=$('view').getBoundingClientRect(),q=a.width/shot.width;
+for(const l of lines){const h=(l.box.y1-l.box.y0)*q,d=el('div',{textContent:l.fa});d.style.cssText=`left:${a.left-o.left+l.box.x0*q}px;top:${a.top-o.top+l.box.y0*q}px;min-width:${(l.box.x1-l.box.x0)*q}px;min-height:${h}px;line-height:${h}px;font-size:${Math.max(10,Math.min(22,h*.7))}px`;$('words').append(d)}
+show(lines.map(l=>l.text).join(' '),lines.map(l=>l.fa).join('\n'));$('result').firstChild.style.whiteSpace='pre-line';button(['ترجمه شد'],[['عکس بعدی',again],['پایان',stopLens]])}
+catch(e){console.error(e);if(id==session){again();button(['ترجمه نشد؛ اینترنت را بررسی کن'],[['دوباره',()=>read(session)],['پایان',stopLens]])}}
+finally{if(id==session)reading=false}}
 function lensView(on){document.body.classList.toggle('lens',on);$('aim').hidden=!on;$('result').hidden=true;lastText=''}
 const status=text=>{const s=$('lstat');s.textContent=text;s.append(el('button',{textContent:'پایان',onclick:stopLens}))};
-function stopLens(){lensView(false);$('tr').classList.remove('on');lensOn=false;reading=false;session++;$('words').textContent='';$('lstat').textContent='';$('lens').classList.remove('on')}
+function stopLens(){if(lensOn&&!paused)v.play();$('lstat').textContent='';lensView(false);$('tr').classList.remove('on');lensOn=false;reading=false;session++;$('words').textContent='';$('lstat').textContent='';$('lens').classList.remove('on')}
 $('lens').onclick=async()=>{if(lensOn)return stopLens();if(!model||paused)return;stopScan();close();lensOn=true;const id=++session;$('tr').classList.add('on');lensView(true);status('آماده‌سازی متن‌خوان...');
-try{if(!ocr){const w=await makeOcr();ocr=w}if(id==session){status('در حال خواندن...');read(id)}}catch(e){console.error(e);stopLens();$('lstat').textContent='متن‌خوان دانلود نشد، دوباره بزن'}};
+try{if(!ocr){const w=await makeOcr();ocr=w}if(id==session)ready()}catch(e){console.error(e);stopLens();$('lstat').textContent='متن‌خوان دانلود نشد، دوباره بزن'}};
 $('qr').addEventListener('click',stopLens);
 // Flash, photo and video. Files are saved only on this phone; video has no sound
 let toastTimer;const toast=t=>{$('toast').textContent=t;clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').textContent='',3000)};
