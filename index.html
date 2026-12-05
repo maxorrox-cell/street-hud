@@ -31,8 +31,51 @@ body.lens footer,body.lens #cam,body.lens header div:not(.clockbox){display:none
 
 /* Street HUD 2.0 AI chat */
 #ai-open{font:10px sans-serif}
-#ai-panel{position:fixed;z-index:8;inset:env(safe-area-inset-top) 8px calc(8px + env(safe-area-inset-bottom));display:flex;flex-direction:column;background:#080b0df2;border:1px solid #ffffff30;border-radius:14px;backdrop-filter:blur(16px);box-shadow:0 12px 48px #000b;overflow:hidden;color:#f4f4f4;font:14px/1.55 sans-serif;direction:rtl}
-#ai-panel[hidden]{display:none}body.ai-open nav,body.ai-open footer{display:none}
+#ai-panel{
+ position:fixed;
+ z-index:8;
+ inset:auto auto calc(78px + env(safe-area-inset-bottom)) 10px;
+ width:min(340px,calc(100vw - 76px));
+ height:min(46dvh,410px);
+ min-height:240px;
+ max-height:calc(100dvh - 110px - env(safe-area-inset-top));
+ display:flex;
+ flex-direction:column;
+ background:#080b0df2;
+ border:1px solid #ffffff30;
+ border-radius:16px;
+ backdrop-filter:blur(16px);
+ box-shadow:0 12px 48px #000b;
+ overflow:hidden;
+ color:#f4f4f4;
+ font:14px/1.55 sans-serif;
+ direction:rtl;
+}
+#ai-panel[hidden]{display:none}
+body.ai-open nav,body.ai-open footer{display:flex}
+
+.ai-head{padding:8px 10px;gap:6px;flex-shrink:0}
+.ai-head strong{font-size:12px}
+.ai-sub{font-size:8px}
+.ai-head button{padding:6px 8px;font-size:11px}
+#ai-messages{min-height:0;padding:9px;gap:8px}
+.ai-msg{max-width:96%;padding:8px 10px;font-size:12px}
+#ai-compose{padding:8px;flex-shrink:0}
+#ai-input{min-height:40px;max-height:76px;padding:8px;font-size:13px}
+.ai-tools{gap:5px;margin-top:6px}
+.ai-tools button{padding:6px 8px;font-size:11px}
+.ai-tools label{font-size:9px}
+#ai-status{font-size:9px}
+
+@media(max-height:600px){
+ #ai-panel{
+  height:calc(100dvh - 104px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  min-height:190px;
+ }
+}
+@media(min-width:700px){
+ #ai-panel{width:360px;height:min(52dvh,460px)}
+}
 .ai-head{display:flex;align-items:center;gap:8px;padding:12px;border-bottom:1px solid #ffffff22;background:#101719}
 .ai-head strong{font-size:15px}.ai-sub{font-size:10px;color:#9bb2b0}.ai-head button,.ai-tools button{border:1px solid #ffffff30;background:#182326;color:#e8f4f2;border-radius:9px;padding:7px 10px;font:12px sans-serif}
 .ai-head .spacer{flex:1}
